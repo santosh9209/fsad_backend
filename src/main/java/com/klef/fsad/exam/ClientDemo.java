@@ -1,23 +1,13 @@
 package com.klef.fsad.exam;
 
-import static spark.Spark.*;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+@SpringBootApplication
 public class ClientDemo {
     public static void main(String[] args) {
-        // Start Embedded Web Server on port 8080
-        port(8080);
-        
-        // Initialize the REST API routes
-        CustomerController.initRoutes();
-
-        // Optional: Keep a generic test route
-        get("/", (req, res) -> {
-            res.type("text/html");
-            return "<html><body><h2>Spark Backend REST API is running.</h2>"
-                    + "<p>Go to <code>/api/customers</code> to view available data.</p></body></html>";
-        });
-
-        System.out.println("Backend Server is successfully running.");
+        SpringApplication.run(ClientDemo.class, args);
+        System.out.println("Spring Boot Backend Server is successfully running.");
         System.out.println("API endpoints initialized on http://localhost:8080/api/customers");
     }
 }

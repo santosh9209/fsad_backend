@@ -1,85 +1,68 @@
 package com.klef.fsad.exam;
 
-import com.google.gson.Gson;
-import static spark.Spark.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/customers")
+@CrossOrigin(origins = "*")
 public class CustomerController {
 
-    private static CustomerDao customerDao = new CustomerDao();
-    private static Gson gson = new Gson();
+    @Autowired
+    private CustomerRepository customerRepository;
 
-    public static void initRoutes() {
-        // Enable CORS
-        options("/*", (request, response) -> {
-            String accessControlRequestHeaders = request.headers("Access-Control-Request-Headers");
-            if (accessControlRequestHeaders != null) {
-                response.header("Access-Control-Allow-Headers", accessControlRequestHeaders);
-            }
-            String accessControlRequestMethod = request.headers("Access-Control-Request-Method");
-            if (accessControlRequestMethod != null) {
-                response.header("Access-Control-Allow-Methods", accessControlRequestMethod);
-            }
-            return "OK";
-        });
+    // 1. GET all customers
+    @GetMapping
+    public List<CustomerAccount> getAllCustomers() {
+        return customerRepository.findAll();
+    }
 
-        before((request, response) -> {
-            response.header("Access-Control-Allow-Origin", "*");
-            response.type("application/json");
-        });
+    // 2. GET customer by ID
+    @GetMapping("/{id}")
+    public ResponseEntity<CustomerAccount> getCustomerById(@PathVariable Long id) {
+        Optional<CustomerAccount> customer = customerRepository.findById(id);
+        return customer.map(ResponseEntity::ok)
+                       .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
 
-        // 1. GET all customers
-        get("/api/customers", (req, res) -> {
-            return gson.toJson(customerDao.getAllCustomers());
-        });
+    // 3. POST new customer
+    @PostMapping
+    public ResponseEntity<CustomerAccount> createCustomer(@RequestBody CustomerAccount customer) {
+        CustomerAccount saved = customerRepository.save(customer);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
 
-        // 2. GET customer by ID
-        get("/api/customers/:id", (req, res) -> {
-            Long id = Long.parseLong(req.params(":id"));
-            CustomerAccount customer = customerDao.getCustomerById(id);
-            if (customer != null) {
-                return gson.toJson(customer);
-            } else {
-                res.status(404);
-                return "{\"message\": \"Customer not found\"}";
-            }
-        });
+    // 4. PUT update existing customer
+    @PutMapping("/{id}")
+    public ResponseEntity<CustomerAccount> updateCustomer(@PathVariable Long id, @RequestBody CustomerAccount details) {
+        Optional<CustomerAccount> optionalCustomer = customerRepository.findById(id);
+        if (optionalCustomer.isPresent()) {
+            CustomerAccount existing = optionalCustomer.get();
+            if (details.getName() != null) existing.setName(details.getName());
+            if (details.getDescription() != null) existing.setDescription(details.getDescription());
+            if (details.getDate() != null) existing.setDate(details.getDate());
+            if (details.getStatus() != null) existing.setStatus(details.getStatus());
+            
+            CustomerAccount updated = customerRepository.save(existing);
+            return ResponseEntity.ok(updated);
+        } else {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
 
-        // 3. POST new customer
-        post("/api/customers", (req, res) -> {
-            CustomerAccount newCustomer = gson.fromJson(req.body(), CustomerAccount.class);
-            CustomerAccount createdCustomer = customerDao.addCustomer(newCustomer);
-            if (createdCustomer != null) {
-                res.status(201);
-                return gson.toJson(createdCustomer);
-            } else {
-                res.status(500);
-                return "{\"message\": \"Failed to create customer\"}";
-            }
-        });
-
-        // 4. PUT update existing customer
-        put("/api/customers/:id", (req, res) -> {
-            Long id = Long.parseLong(req.params(":id"));
-            CustomerAccount updatedCustomerInfo = gson.fromJson(req.body(), CustomerAccount.class);
-            CustomerAccount updated = customerDao.updateCustomer(id, updatedCustomerInfo);
-            if (updated != null) {
-                return gson.toJson(updated);
-            } else {
-                res.status(404);
-                return "{\"message\": \"Customer not found or failed to update\"}";
-            }
-        });
-
-        // 5. DELETE customer
-        delete("/api/customers/:id", (req, res) -> {
-            Long id = Long.parseLong(req.params(":id"));
-            boolean deleted = customerDao.deleteCustomer(id);
-            if (deleted) {
-                return "{\"message\": \"Customer deleted successfully\"}";
-            } else {
-                res.status(404);
-                return "{\"message\": \"Customer not found or failed to delete\"}";
-            }
-        });
+    // 5. DELETE customer
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCustomer(@PathVariable Long id) {
+        if (customerRepository.existsById(id)) {
+            customerRepository.deleteById(id);
+            return ResponseEntity.ok().build();
+        } else {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
     }
 }
